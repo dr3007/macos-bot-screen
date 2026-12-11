@@ -1,0 +1,11 @@
+name: macos-bot-screen
+label: "macOS Bot Screen"
+version: "1.0.0"
+manifest_version: 2
+kind: standalone
+provides_tools: []
+provides_hooks: []
+description: "macOS Bot Screen (unofficial): watch, Take Over and Hand Back the Mac's real main desktop in Hermes' Bot Screen pane through the core display.* RPC and /api/display/ws. Inert unless bot_desktop.native_macos is true and bot_desktop.native_mode is desktop."
+author: dr3007
+license: MIT
+homepage: https://github.com/dr3007/macos-bot-screen

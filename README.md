@@ -1,0 +1,226 @@
+# macOS Bot Screen
+
+**Watch, take over and hand back your real Mac desktop from Hermes Agent's built-in Bot Screen pane — on
+Hermes Desktop, the web app and the phone — without Hermes shipping a VNC stack of its own.**
+
+`macos-bot-screen` is an **unofficial, opt-in Hermes plugin** (a *general plugin*, `kind: standalone`). It
+serves the Mac's **real main desktop** (not a sandbox window) to the official hermes-bots **Screen** pane
+over RFB, so you can simply watch the machine, **Take Over** it as a human, and **Hand Back** to the agent.
+
+It is a small shim, not a fork: it wraps **six** existing Hermes-core functions in memory, behind an exact
+signature + source-hash guard for the Hermes build it was written against. Nothing in core changes on disk.
+
+- 🖥️ Real desktop, live RFB frames (about 6–7 fps on a 1600×900 desktop)
+- 🖱️ Human pointer/keyboard input **only** while you hold the core control lease (Take Over)
+- 🤖 Take Over pauses `computer_use` for the agent (`human_has_control`), Hand Back resumes it
+- 🔐 No new ports, no new routes, no new auth: it rides Hermes core's existing `/api/display/ws` ticket flow
+- 🧯 Fail-closed: on any mismatch it logs **one** WARNING and leaves core untouched
+
+---
+
+## Contents
+
+| Path | What it is |
+|---|---|
+| [`macos-bot-screen/`](macos-bot-screen) | the plugin itself — copy this one folder into `~/.hermes/plugins/` |
+| [`tests/`](tests) | the plugin's test suite (100 tests) + `mbs_pytest_plugin.py`, the harness that loads the plugin like Hermes does |
+| [`tools/`](tools) | `run_tests.py`, `e2e_smoke.py`, `fingerprint.py`, `make_plugin.py` |
+| `SHA256SUMS` | sha256 of every file under `macos-bot-screen/` (`shasum -a 256 -c SHA256SUMS`) |
+
+---
+
+## Requirements
+
+- **macOS** on the machine that should be visible (Apple Silicon or Intel; developed on macOS 26/27 arm64).
+- **Hermes Desktop (Hermes Agent) v1.0.2** — i.e. bundled Hermes commit
+  `750c82d8c6ea29fe0d431cd71d4baef86692eb64`. The version guard is exact; see
+  [After a Hermes update](#after-a-hermes-update).
+- The bundled **cua-driver** that Hermes Desktop ships (no separate install), with macOS
+  **Screen Recording** and **Accessibility** permissions granted to Hermes (System Settings → Privacy &
+  Security). Screen Recording is what makes frames possible; Accessibility is what makes Take Over input
+  possible.
+- In-process plugins (the default; `plugins.isolation: host` is refused by the guard, because a plugin-host
+  child cannot patch the gateway process).
+
+## Install
+
+Assumes `hermes` is the bundled launcher and `~/.hermes` is your Hermes home (adjust if not).
+
+1. **Copy the plugin folder:**
+
+   ```bash
+   test ! -e ~/.hermes/plugins/macos-bot-screen && \
+     cp -R macos-bot-screen ~/.hermes/plugins/macos-bot-screen
+   ```
+
+2. **Enable it for the profile that should serve its Mac:**
+
+   ```bash
+   hermes plugins enable macos-bot-screen
+   ```
+
+   This only appends `macos-bot-screen` under `plugins.enabled` (`hermes plugins list --plain | grep
+   macos-bot-screen` shows it). The plugin declares no capabilities, so there is no consent prompt.
+
+3. **Opt in in `~/.hermes/config.yaml`** (both keys are required; without them the plugin loads but does
+   nothing):
+
+   ```yaml
+   bot_desktop:
+     native_macos: true
+     native_mode: desktop
+   ```
+
+   Optional: `bot_desktop.native_pointer: real` (default) draws/uses the real system pointer.
+
+4. **Restart the gateway** — send **`/restart`** in a session, or quit and reopen Hermes Desktop. `plugins
+   enable` also nudges the running gateway to reload plugins, but a restart gives a known state.
+
+## Verify
+
+1. **The log line** (one INFO line on a successful load):
+
+   ```bash
+   grep "macos-bot-screen" ~/.hermes/logs/gateway.log | tail -3
+   ```
+
+   ```
+   INFO hermes_plugins.macos_bot_screen: macos-bot-screen active: 6 core screen seams patched
+        (fingerprints match Hermes 750c82d8c6ea); desktop mode served via display.* RPC and /api/display/ws
+   ```
+
+   `... NOT active: <reason>` is a WARNING, and means **core is untouched** — the reason names the gate or
+   the drifted seam. That is the fail-closed path working as designed.
+
+2. **The Screen pane:** Hermes Desktop → **Bots** → (a bot) → **Screen**. Before you press Start the hero
+   should already describe the native desktop: supported, display `macOS · main desktop`, geometry
+   `1600x900` (instead of "Linux gateway hosts only"). Press **Start**: the live desktop appears.
+
+3. **Acceptance checklist**
+   1. **Watch** — move a window on the Mac; the pane follows.
+   2. **Take Over** — ask the agent to use `computer_use`; it must answer `human_has_control`.
+   3. Click and scroll in the pane — the real Mac pointer follows.
+   4. **Hand Back** — the agent's `computer_use` works again.
+   5. **Stop** — the screen ends and `~/.hermes/bot-desktop/native-running` disappears.
+
+   The same pane works in the web app and on the phone (open the bot's Screen from the mobile browser).
+
+## What it actually does
+
+Six Hermes-core module functions are looked up **at call time**, so replacing the module attribute for the
+duration of the process is enough — nothing is injected into core packages, no `sys.modules` aliasing, no
+files rewritten:
+
+| Seam (wrapped only while the plugin is active) | Serves |
+|---|---|
+| `bots.desktop.runtime.status` / `start` / `stop` | the `display.status` / `display.start` / `display.stop` RPCs |
+| `bots.desktop.runtime.rfb_socket_path` | the "is a screen up?" precondition `/api/display/observe` checks *before* core mints its single-use ticket |
+| `bots.desktop.thumbnail.thumbnail_data_url` | `display.thumbnail` (the Screen hero preview); suppressed while a human holds the lease |
+| `hermes_cli.web_routers.display._bridge` | `/api/display/ws`: core runs its Host/Origin → ticket → sign-out checks first, **then** hands the socket to the bundled native RFB server |
+
+`apply()` is all-or-nothing and returns an `undo` that `register()` registers with `ctx.on_unload`, so
+disabling or reloading the plugin restores the exact original functions (a stale undo never clobbers a
+newer load). Gates are also re-checked **per call** for the current profile, so any other profile
+multiplexed into the same gateway keeps byte-identical core behaviour.
+
+## The version guard (and what happens after a Hermes update)
+
+Every seam is fingerprinted: exact parameter names, `sha256(inspect.getsource(fn))` at Hermes `750c82d`, the
+core **call sites** that must keep resolving the seam late (a caller that switched to an import-time
+`from … import status` would silently bypass the patch), the check order in `/api/display/ws`, and every
+core symbol the bundled modules use. If any single check differs, **nothing** is patched and one WARNING
+names it.
+
+So after Hermes updates, the plugin simply stops serving the native desktop (core keeps working normally:
+
+you get the stock behaviour) until it is re-validated. To check read-only, with the bundled interpreter and
+a throwaway `HERMES_HOME` — it patches nothing and writes nothing:
+
+```bash
+AP="/Applications/Hermes Agent.app/Contents/Resources/agent-payload"
+"$AP"/tools/python-*/bin/python3 -I -B \
+  ~/.hermes/plugins/macos-bot-screen/drift_check.py "$AP"
+# {"bundle_ref": "...", "fingerprinted_ref": "750c82d8...", "ok": true, "reason": null}  + exit 0
+```
+
+Exit 1 means drift and the JSON names the seam. The plugin also steps aside automatically if a future core
+ships `bots.desktop.native` itself (see [Upstream](#upstream--a-real-extension-point)).
+
+## Security model
+
+- **No new listener, port, route or auth scheme.** The plugin adds none of those; it reuses core's
+  `/api/display/ws` and the display RPCs that Hermes Desktop already has.
+- **Core owns authentication and authorization**: Host/Origin/client policy, a single-use ~30 s ticket
+  minted over the authenticated `/api/ws`, and browser sign-out tracking. The plugin is reached only after
+  those checks pass.
+- **Loopback only.** The RFB server hands the WebSocket it was given to the bundled native desktop server;
+  in this project's E2E run the display server bound to `127.0.0.1` only.
+- **Input follows the lease.** Viewer pointer/keyboard events are accepted only while that viewer holds
+  core's control lease (`Take Over`); the lease also pauses the agent (`human_has_control`). The plugin
+  does not invent a second consent path.
+- **At most 4 native viewers per profile.**
+- **Reversible in-process.** Unload restores the original core functions.
+
+That said: this is a plugin that, when enabled and opted in, shows your whole desktop to whoever can
+authenticate to your Hermes display surface. Enable it on a machine and Hermes install you trust.
+
+## Limitations
+
+- **Desktop mode only** (`native_mode: desktop`). Window mode is not implemented.
+- **One screen**: the Mac's main display, 1600×900 in the fingerprinted core; no multi-monitor picker.
+- Roughly **6–7 fps** (full-frame RFB updates), fine for watching and clicking, not for video.
+- **macOS host only**, and only when Hermes runs on that Mac (the gateway must be the Mac in question).
+- The 10 agent-side `computer_use` routing wrappers of the upstream prototype (Finder / file-open /
+  background apps / desktop-coordinate routing) are **not** included; watch + Take Over + Hand Back are.
+- No transport-negotiation fields on the wire (`transport`, `supported_transports`) — the plugin routes the
+  ticket at `_bridge` instead.
+- Pinned to one Hermes build by design (see above).
+- **Unofficial.** Not affiliated with or supported by Nous Research. It reaches into core internals on
+  purpose, so treat it as a personal/experimental tool, not a supported Hermes feature.
+
+## Uninstall
+
+```bash
+# 1. in the Screen pane: Hand Back, then Stop
+hermes plugins disable macos-bot-screen
+rm -rf ~/.hermes/plugins/macos-bot-screen
+# 2. /restart the gateway (or quit and reopen Hermes Desktop)
+```
+
+`on_unload` restores the six original functions immediately on disable. `hermes plugins disable` moves the
+name to `plugins.disabled` in `config.yaml`; remove that entry if you want no trace. If you skipped **Stop**,
+delete a leftover `~/.hermes/bot-desktop/native-running` by hand. `register()` can never crash the gateway
+(every exception is caught and logged), so removing the directory plus a restart is always sufficient.
+
+## Upstream: a real extension point
+
+This plugin exists because Hermes today has no public plugin extension point for display transport: core's
+display surface assumes its own sandboxed/Linux screen. Rather than a permanent monkey-patch, the intent is
+to propose an upstream extension point (a documented display-transport/back-end hook) so a macOS host can be
+served as a first-class case. Until then, this repository is the supported-by-nobody way to get it.
+
+## Development
+
+Tests are run against a **pristine** copy of Hermes at the fingerprinted commit, with the Hermes Desktop
+app's bundled interpreter, a fake `HOME` and a throwaway `HERMES_HOME` (your real `~/.hermes` is untouched;
+Hermes core source is never copied into this repository — its path comes from a flag/env var):
+
+```bash
+# 100 tests
+python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@750c82d8c6ea
+
+# discovery + loopback RFB handshake, no HID input (14 checks)
+python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@750c82d8c6ea --e2e
+
+# only rewrite SHA256SUMS / refresh the generated _vendor + ported tests from an add-on snapshot
+python3 -I tools/make_plugin.py --sums-only
+```
+
+`--hermes-src` needs a source tree (not the app bundle) because the tests use core's own
+`tests/conftest.py` isolation; `--payload` (default: `/Applications/Hermes Agent.app/Contents/Resources/agent-payload`)
+selects the bundled Python + site-packages, and `--pytest-path` supplies `pytest` if the bundled venv has
+none. See [`tools/README.md`](tools/README.md).
+
+## License
+
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 dr3007.
