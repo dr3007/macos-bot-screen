@@ -1,14 +1,14 @@
-"""Run the macos-bot-screen tests (or the e2e smoke) against a PRISTINE copy of Hermes 750c82d.
+"""Run the macos-bot-screen tests (or the e2e smoke) against a PRISTINE copy of Hermes 364f658.
 
 The tests import Hermes core (bots.desktop, hermes_cli, tui_gateway, ...) and rely on core's own
 ``tests/conftest.py`` isolation, so they need a Hermes SOURCE tree at the fingerprinted commit
-(``750c82d8c6ea29fe0d431cd71d4baef86692eb64``) that includes ``tests/``. That tree is never modified:
+(``364f6582025d4c9c85690e1030924699f175b02d``) that includes ``tests/``. That tree is never modified:
 it is cloned (APFS ``cp -c``) into a throwaway work dir, our tests are copied into the clone's
 ``tests/`` and pytest runs there with the Hermes Desktop app's BUNDLED interpreter + site-packages,
 a fake ``HOME`` and a temporary ``HERMES_HOME`` (your real ~/.hermes is never touched).
 
 usage:
-  python3 -I tools/run_tests.py --hermes-src <hermes-agent@750c82d> [--pytest-path <dir>] [pytest args...]
+  python3 -I tools/run_tests.py --hermes-src <hermes-agent@364f658> [--pytest-path <dir>] [pytest args...]
   python3 -I tools/run_tests.py --hermes-src <...> --e2e [--frame]
 
 Options may also come from the environment: MBS_HERMES_SRC, MBS_AGENT_PAYLOAD, MBS_PYTEST_PATH.
@@ -40,7 +40,7 @@ def bundle_runtime(payload: Path) -> tuple[str, str]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--hermes-src", type=Path, default=os.environ.get("MBS_HERMES_SRC"),
-                    help="Hermes source tree at 750c82d incl. tests/ (env MBS_HERMES_SRC)")
+                    help="Hermes source tree at 364f658 incl. tests/ (env MBS_HERMES_SRC)")
     ap.add_argument("--payload", type=Path, default=os.environ.get("MBS_AGENT_PAYLOAD", DEFAULT_PAYLOAD),
                     help="Hermes Desktop agent-payload dir (env MBS_AGENT_PAYLOAD)")
     ap.add_argument("--pytest-path", type=Path, default=os.environ.get("MBS_PYTEST_PATH"),
@@ -51,7 +51,7 @@ def main() -> int:
     ap.add_argument("--frame", action="store_true", help="e2e: also pull ONE real frame (needs Screen Recording)")
     args, pytest_args = ap.parse_known_args()
     if not args.hermes_src or not (args.hermes_src / "tests" / "conftest.py").is_file():
-        ap.error("--hermes-src must be a Hermes source tree (750c82d) that contains tests/conftest.py")
+        ap.error("--hermes-src must be a Hermes source tree (364f658) that contains tests/conftest.py")
     payload = args.payload.expanduser().resolve()
     py, site = bundle_runtime(payload)
     plugin = args.plugin.expanduser().resolve()

@@ -8,7 +8,7 @@ It uses only core surfaces: the `display.status/start/stop/observe/thumbnail` RP
 lease (`display.lease.acquire/release`, which already pauses `computer_use` with `human_has_control`),
 and core `/api/display/ws` with its single-use tickets.
 
-Built for and fingerprinted against Hermes **750c82d8c6ea** (Hermes Desktop v1.0.2).
+Built for and fingerprinted against Hermes **364f6582025d** (Hermes Agent v1.0.7).
 
 ## When it does anything
 
@@ -20,7 +20,7 @@ Everything below must hold, or the plugin patches nothing:
 3. It runs on macOS, with in-process plugins (not `plugins.isolation: host`, and not inside a plugin-host child).
 4. Core does not already ship `bots.desktop.native`. If an upstream merge or a patched checkout provides it,
    the plugin steps aside.
-5. **Preflight passes.** Every check below must match 750c82d:
+5. **Preflight passes.** Every check below must match 364f658:
    - each of the 6 seams: exact signature and sha256 of its source;
    - the core call sites that resolve those seams late;
    - the order of checks in `/api/display/ws`: Host/Origin → ticket → sign-out → `_bridge`;

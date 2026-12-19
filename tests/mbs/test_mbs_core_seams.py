@@ -1,4 +1,4 @@
-"""macos-bot-screen against UNMODIFIED Hermes 750c82d core: status/observe/thumbnail/ws routing/lease pause.
+"""macos-bot-screen against UNMODIFIED Hermes 364f658 core: status/observe/thumbnail/ws routing/lease pause.
 
 Replaces the add-on's test_display_transport_negotiation.py (it asserted contract fields ``transport`` /
 ``supported_transports`` that the official contract does not carry).

@@ -1,4 +1,4 @@
-"""Preflight guards (all-or-nothing drift refusal) and the unpatch path, on pristine Hermes 750c82d."""
+"""Preflight guards (all-or-nothing drift refusal) and the unpatch path, on pristine Hermes 364f658."""
 import importlib
 import inspect
 
@@ -26,7 +26,7 @@ def _assert_untouched(seams, originals):
         assert getattr(importlib.import_module(s.module), s.attr) is originals[s.name], s.name
 
 
-def test_preflight_passes_on_pristine_750c82d(seams):
+def test_preflight_passes_on_pristine_364f658(seams):
     assert seams.environment_reason() is None
     assert seams.seam_reason() is None
     assert seams.preflight() is None

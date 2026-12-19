@@ -3,6 +3,18 @@
 All notable changes to macOS Bot Screen (`macos-bot-screen`) are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-20
+
+Re-fingerprinted for Hermes Agent v1.0.7 (`364f6582025d4c9c85690e1030924699f175b02d`).
+
+- One seam moved: `hermes_cli.web_routers.display._bridge`. Upstream now dials a sandbox-hosted screen under
+  the profile's full scope (`_dial_sandbox`) and closes 4001 instead of erroring when the sandbox is
+  unreachable. That path is core's own (the wrapper still defers to the original for every non-native
+  profile), so only `CORE_REF` and that hash change. All other seams, call sites and dependencies are
+  unchanged at v1.0.7.
+- Validated: 100/100 tests on v1.0.7; with 1.0.0 the same suite fails its 6 guard tests on v1.0.7, as it
+  should.
+
 ## [1.0.0] - 2026-12-11
 
 First public release.

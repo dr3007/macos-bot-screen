@@ -32,8 +32,8 @@ signature + source-hash guard for the Hermes build it was written against. Nothi
 ## Requirements
 
 - **macOS** on the machine that should be visible (Apple Silicon or Intel; developed on macOS 26/27 arm64).
-- **Hermes Desktop (Hermes Agent) v1.0.2** — i.e. bundled Hermes commit
-  `750c82d8c6ea29fe0d431cd71d4baef86692eb64`. The version guard is exact; see
+- **Hermes Agent v1.0.7** — i.e. bundled Hermes commit
+  `364f6582025d4c9c85690e1030924699f175b02d`. The version guard is exact; see
   [After a Hermes update](#after-a-hermes-update).
 - The bundled **cua-driver** that Hermes Desktop ships (no separate install), with macOS
   **Screen Recording** and **Accessibility** permissions granted to Hermes (System Settings → Privacy &
@@ -86,7 +86,7 @@ Assumes `hermes` is the bundled launcher and `~/.hermes` is your Hermes home (ad
 
    ```
    INFO hermes_plugins.macos_bot_screen: macos-bot-screen active: 6 core screen seams patched
-        (fingerprints match Hermes 750c82d8c6ea); desktop mode served via display.* RPC and /api/display/ws
+        (fingerprints match Hermes 364f6582025d); desktop mode served via display.* RPC and /api/display/ws
    ```
 
    `... NOT active: <reason>` is a WARNING, and means **core is untouched** — the reason names the gate or
@@ -125,7 +125,7 @@ multiplexed into the same gateway keeps byte-identical core behaviour.
 
 ## The version guard (and what happens after a Hermes update)
 
-Every seam is fingerprinted: exact parameter names, `sha256(inspect.getsource(fn))` at Hermes `750c82d`, the
+Every seam is fingerprinted: exact parameter names, `sha256(inspect.getsource(fn))` at Hermes `364f658`, the
 core **call sites** that must keep resolving the seam late (a caller that switched to an import-time
 `from … import status` would silently bypass the patch), the check order in `/api/display/ws`, and every
 core symbol the bundled modules use. If any single check differs, **nothing** is patched and one WARNING
@@ -140,7 +140,7 @@ a throwaway `HERMES_HOME` — it patches nothing and writes nothing:
 AP="/Applications/Hermes Agent.app/Contents/Resources/agent-payload"
 "$AP"/tools/python-*/bin/python3 -I -B \
   ~/.hermes/plugins/macos-bot-screen/drift_check.py "$AP"
-# {"bundle_ref": "...", "fingerprinted_ref": "750c82d8...", "ok": true, "reason": null}  + exit 0
+# {"bundle_ref": "...", "fingerprinted_ref": "364f6582...", "ok": true, "reason": null}  + exit 0
 ```
 
 Exit 1 means drift and the JSON names the seam. The plugin also steps aside automatically if a future core
@@ -207,10 +207,10 @@ Hermes core source is never copied into this repository — its path comes from 
 
 ```bash
 # 100 tests
-python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@750c82d8c6ea
+python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@364f6582025d
 
 # discovery + loopback RFB handshake, no HID input (14 checks)
-python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@750c82d8c6ea --e2e
+python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@364f6582025d --e2e
 
 # only rewrite SHA256SUMS / refresh the generated _vendor + ported tests from an add-on snapshot
 python3 -I tools/make_plugin.py --sums-only

@@ -15,7 +15,7 @@ the exact arguments it received, so a non-opted-in profile (e.g. another profile
 gateway) sees byte-identical core behaviour.
 
 Preflight is all-or-nothing: the exact signature and sha256 of each seam's source, the late-binding call
-sites in core, and every core symbol the vendored code relies on must match Hermes 750c82d8c6ea. One
+sites in core, and every core symbol the vendored code relies on must match Hermes 364f6582025d. One
 mismatch => :func:`preflight` returns a reason naming it and :func:`apply` is never called.
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ from typing import Any, Callable, NamedTuple, Optional
 
 log = logging.getLogger(__name__)
 
-CORE_REF = "750c82d8c6ea29fe0d431cd71d4baef86692eb64"
+CORE_REF = "364f6582025d4c9c85690e1030924699f175b02d"
 _MARK = "_mbs_wrapped"
 
 
@@ -60,7 +60,7 @@ SEAMS: tuple[Seam, ...] = (
     Seam("bots.desktop.thumbnail", "thumbnail_data_url", ("max_size", "quality"),
          "3b1e7f238ae63dd998995efd502be9c5f3863baf03afb5ebb674d789e0433358"),
     Seam("hermes_cli.web_routers.display", "_bridge", ("ws", "info"),
-         "3d39f57b6b208d81c80bf26c9289cddcc172df94e8d68e22e171d22c08bf542f"),
+         "89ea7665b029c4f0fd9449e7c49309d65e5a95acb6900ef3b1edaef366d83ff2"),
 )
 
 # Behaviour fingerprint of the core CALLERS: each must still look the seam up at call time (a caller that

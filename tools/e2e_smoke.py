@@ -1,4 +1,4 @@
-"""Offline smoke + real loopback E2E for macos-bot-screen on a pristine Hermes 750c82d clone.
+"""Offline smoke + real loopback E2E for macos-bot-screen on a pristine Hermes 364f658 clone.
 
 Run it through ``tools/run_tests.py --e2e`` (fake HOME, bundled interpreter, pristine core clone).
 Runs in ONE throwaway process with a temp HERMES_HOME (never ~/.hermes):

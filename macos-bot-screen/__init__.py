@@ -8,7 +8,7 @@ passes, all-or-nothing:
    ``bot_desktop.native_mode: desktop``;
 3. macOS, in-process plugin isolation (not inside a plugin-host child);
 4. core does not already ship ``bots.desktop.native`` (upstream merge / patched checkout);
-5. every seam matches its signature + source fingerprint from Hermes 750c82d8c6ea, every core call
+5. every seam matches its signature + source fingerprint from Hermes 364f6582025d, every core call
    site still resolves it late, and every core symbol the vendored code uses still exists.
 
 Any failure logs ONE warning naming the reason and leaves core behaviour untouched. ``on_unload``

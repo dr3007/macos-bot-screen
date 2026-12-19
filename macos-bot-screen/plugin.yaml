@@ -1,6 +1,6 @@
 name: macos-bot-screen
 label: "macOS Bot Screen"
-version: "1.0.0"
+version: "1.0.1"
 manifest_version: 2
 kind: standalone
 provides_tools: []

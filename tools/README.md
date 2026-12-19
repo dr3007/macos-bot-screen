@@ -14,18 +14,18 @@ the signed Hermes app bundle.
 
 ```bash
 # 100 tests
-python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@750c82d8c6ea
+python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@364f6582025d
 
 # discovery + loopback RFB handshake (14 checks)
-python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@750c82d8c6ea --e2e
+python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@364f6582025d --e2e
 
 # add --frame to also pull ONE real frame of this Mac's display (needs Screen Recording; view-only)
-python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@750c82d8c6ea --e2e --frame
+python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@364f6582025d --e2e --frame
 ```
 
 Flags (env equivalents in parentheses):
 
-- `--hermes-src` (`MBS_HERMES_SRC`, required) — a Hermes **source** tree at `750c82d8c6ea` that includes
+- `--hermes-src` (`MBS_HERMES_SRC`, required) — a Hermes **source** tree at `364f6582025d` that includes
   `tests/`. Needed because the tests rely on core's own `tests/conftest.py` isolation. Never modified: it is
   APFS-cloned into a temp work dir. Hermes core source is deliberately **not** vendored in this repository.
 - `--payload` (`MBS_AGENT_PAYLOAD`) — the app's `agent-payload` dir, read from `manifest.json` for the
