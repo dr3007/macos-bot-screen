@@ -32,9 +32,17 @@ signature + source-hash guard for the Hermes build it was written against. Nothi
 ## Requirements
 
 - **macOS** on the machine that should be visible (Apple Silicon or Intel; developed on macOS 26/27 arm64).
-- **Hermes Agent v1.0.7** — i.e. bundled Hermes commit
-  `364f6582025d4c9c85690e1030924699f175b02d`. The version guard is exact; see
-  [After a Hermes update](#after-a-hermes-update).
+- **Hermes Agent v1.0.7, v1.0.8 or v1.1.0.** The guard was fingerprinted on v1.0.7 and compares code, not version
+  numbers: the functions it checks are unchanged in the two later releases, so the same plugin version loads there.
+
+  | Hermes | bundled commit | version guard | test suite |
+  |---|---|---|---|
+  | v1.0.7 | `364f6582025d` | passes | 100/100 |
+  | v1.0.8 | `a6a705983d77` | passes | 100/100 |
+  | v1.1.0 | `064c0c9df2d1` | passes | 100/100 |
+
+  On any other release, run the check in
+  [After a Hermes update](#the-version-guard-and-what-happens-after-a-hermes-update).
 - The bundled **cua-driver** that Hermes Desktop ships (no separate install), with macOS
   **Screen Recording** and **Accessibility** permissions granted to Hermes (System Settings → Privacy &
   Security). Screen Recording is what makes frames possible; Accessibility is what makes Take Over input
@@ -131,9 +139,8 @@ core **call sites** that must keep resolving the seam late (a caller that switch
 core symbol the bundled modules use. If any single check differs, **nothing** is patched and one WARNING
 names it.
 
-So after Hermes updates, the plugin simply stops serving the native desktop (core keeps working normally:
-
-you get the stock behaviour) until it is re-validated. To check read-only, with the bundled interpreter and
+So if a Hermes update changes any of that, the plugin stops serving the native desktop until it is re-validated, and
+core keeps working normally. If nothing it checks changed, as in v1.0.8 and v1.1.0, it keeps working. To check read-only, with the bundled interpreter and
 a throwaway `HERMES_HOME` — it patches nothing and writes nothing:
 
 ```bash
@@ -144,7 +151,7 @@ AP="/Applications/Hermes Agent.app/Contents/Resources/agent-payload"
 ```
 
 Exit 1 means drift and the JSON names the seam. The plugin also steps aside automatically if a future core
-ships `bots.desktop.native` itself (see [Upstream](#upstream--a-real-extension-point)).
+ships `bots.desktop.native` itself (see [Upstream](#upstream-a-real-extension-point)).
 
 ## Security model
 
@@ -174,7 +181,7 @@ authenticate to your Hermes display surface. Enable it on a machine and Hermes i
   background apps / desktop-coordinate routing) are **not** included; watch + Take Over + Hand Back are.
 - No transport-negotiation fields on the wire (`transport`, `supported_transports`) — the plugin routes the
   ticket at `_bridge` instead.
-- Pinned to one Hermes build by design (see above).
+- Loads only on Hermes releases whose checked functions match the fingerprints (see above).
 - **Unofficial.** Not affiliated with or supported by Nous Research. It reaches into core internals on
   purpose, so treat it as a personal/experimental tool, not a supported Hermes feature.
 
@@ -195,13 +202,14 @@ delete a leftover `~/.hermes/bot-desktop/native-running` by hand. `register()` c
 ## Upstream: a real extension point
 
 This plugin exists because Hermes today has no public plugin extension point for display transport: core's
-display surface assumes its own sandboxed/Linux screen. Rather than a permanent monkey-patch, the intent is
-to propose an upstream extension point (a documented display-transport/back-end hook) so a macOS host can be
-served as a first-class case. Until then, this repository is the supported-by-nobody way to get it.
+display surface assumes its own sandboxed/Linux screen. The proposed fix is
+[NousResearch/hermes-agent#168134](https://github.com/NousResearch/hermes-agent/pull/168134), which lets plugins
+provide a screen without patching core. It is open and not yet merged. Once it is, this plugin will move to it. Until
+then, this repository is the supported-by-nobody way to get it.
 
 ## Development
 
-Tests are run against a **pristine** copy of Hermes at the fingerprinted commit, with the Hermes Desktop
+Tests are run against a **pristine** copy of Hermes (the fingerprinted commit or a release listed above), with the Hermes Desktop
 app's bundled interpreter, a fake `HOME` and a throwaway `HERMES_HOME` (your real `~/.hermes` is untouched;
 Hermes core source is never copied into this repository — its path comes from a flag/env var):
 
