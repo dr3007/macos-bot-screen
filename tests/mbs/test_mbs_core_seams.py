@@ -12,7 +12,7 @@ from starlette.testclient import TestClient
 
 from hermes_cli.dashboard_auth import ws_tickets
 
-pytestmark = pytest.mark.platforms("macos")
+pytestmark = [pytest.mark.platforms("macos"), pytest.mark.patched_route]
 
 
 def _rpc(server, method, params):

@@ -42,6 +42,7 @@ def test_opt_in_off_applies_no_patches(mbs, seams, fake_ctx, opt_in, caplog, con
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
+@pytest.mark.patched_route
 def test_opted_in_register_applies_and_unload_restores(mbs, seams, fake_ctx, opt_in, caplog):
     opt_in()
     originals = _originals(seams)
@@ -54,6 +55,7 @@ def test_opted_in_register_applies_and_unload_restores(mbs, seams, fake_ctx, opt
     assert _untouched(seams, originals)
 
 
+@pytest.mark.patched_route
 @pytest.mark.parametrize("where", ["opt_in", "preflight", "apply", "on_unload", "import"])
 def test_register_never_raises_and_leaves_core_untouched(mbs, seams, fake_ctx, opt_in, monkeypatch, caplog, where):
     opt_in()
@@ -81,6 +83,7 @@ def test_register_never_raises_and_leaves_core_untouched(mbs, seams, fake_ctx, o
     assert len(warnings) == 1 and "NOT active: register failed" in warnings[0], warnings
 
 
+@pytest.mark.patched_route
 def test_register_through_the_real_plugin_loader_path(mbs, seams, opt_in, monkeypatch, tmp_path):
     """register() with a real hermes_cli PluginContext; unload via the manager's ledger restores core."""
     import shutil

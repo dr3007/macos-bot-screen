@@ -208,7 +208,15 @@ def seam_reason() -> Optional[str]:
     positions = [ws_src.find(n) for n in WS_ORDER]
     if -1 in positions or positions != sorted(positions):
         return "call site drifted: /api/display/ws no longer runs Host/ticket/sign-out checks before _bridge"
+    return dependency_reason()
+
+
+def dependency_reason(*, bridge: bool = True) -> Optional[str]:
+    """None when every core symbol the vendored code uses still fits. ``bridge=False`` leaves out the
+    WebSocket bridge's own, which only the patched route calls."""
     for module, dotted, params in DEPENDENCIES:
+        if not bridge and module == "hermes_cli.web_routers.display":
+            continue
         try:
             _, _, obj = _resolve(module, dotted)
         except (ImportError, AttributeError) as exc:

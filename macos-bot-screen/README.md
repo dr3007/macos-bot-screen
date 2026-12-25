@@ -1,4 +1,4 @@
-# macOS Bot Screen (`macos-bot-screen`) — Phase 1: desktop mode
+# macOS Bot Screen (`macos-bot-screen`) — desktop mode
 
 _Unofficial Hermes plugin. Full docs, install and uninstall steps: https://github.com/dr3007/macos-bot-screen_
 
@@ -8,11 +8,16 @@ It uses only core surfaces: the `display.status/start/stop/observe/thumbnail` RP
 lease (`display.lease.acquire/release`, which already pauses `computer_use` with `human_has_control`),
 and core `/api/display/ws` with its single-use tickets.
 
-Built for and fingerprinted against Hermes **364f6582025d** (Hermes Agent v1.0.7).
+It takes one of two routes when it loads, never both:
+
+- **Official:** Hermes has `ctx.register_screen_provider`. `provider.py` registers there and nothing is patched.
+  One Take Over pauses every agent that drives this Mac.
+- **Patched:** Hermes has no such hook. `seams.py` wraps six core functions, fingerprinted against Hermes
+  **364f6582025d** (Hermes Agent v1.0.7). The rest of this file describes this route unless it says otherwise.
 
 ## When it does anything
 
-Everything below must hold, or the plugin patches nothing:
+Everything below must hold, or the plugin does nothing. The official route needs 1-4, plus the last check of 5:
 
 1. The plugin is enabled (`plugins.enabled` contains `macos-bot-screen`).
 2. The loading profile's `config.yaml` has `bot_desktop.native_macos: true` **and**
@@ -56,7 +61,8 @@ or reloading the plugin restores the exact original functions. A stale undo neve
 ## Layout
 
 ```
-plugin.yaml, __init__.py (register: fail-safe, never raises), seams.py (guards + wrappers + undo)
+plugin.yaml, __init__.py (register: fail-safe, never raises), seams.py (guards + wrappers + undo),
+provider.py (the official route)
 _vendor/   the add-on's own modules: native, native_desktop, native_hid, native_input, native_preview,
            native_rfb, native_rfb_protocol, display_native, display_native_rfb, cua_snapshot, policy
 drift_check.py  read-only "would this activate on that Hermes bundle?" gate
@@ -82,7 +88,7 @@ Nothing is injected into core packages, and there are no `sys.modules` aliases.
 
 ## After a Hermes update
 
-The plugin fails closed until the fingerprints in `seams.py` are re-validated against the new core. To check
+On the patched route the plugin fails closed until the fingerprints in `seams.py` are re-validated against the new core. To check
 the drift gate without touching the gateway (read-only, throwaway HERMES_HOME), run:
 
 ```

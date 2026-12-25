@@ -6,14 +6,14 @@ the signed Hermes app bundle.
 | Script | What it does |
 |---|---|
 | `run_tests.py` | runs the plugin's pytest suite (or the e2e smoke) against a **pristine clone** of Hermes at the fingerprinted commit, with the Hermes Desktop app's bundled Python, a fake `HOME` and a throwaway `HERMES_HOME`. The clone is where pytest runs; the app bundle is only read. |
-| `e2e_smoke.py` | one throwaway process: real plugin discovery (`hermes_cli.plugins.discover_plugins`) → 6 seams active → a loopback uvicorn display server → core `display.status/start/observe/stop` RPCs → a raw RFB client over `ws://127.0.0.1` using core's single-use ticket (`RFB 003.008`, ServerInit 1600×900) → reused/missing ticket refused (4401) → unload restores core. **No HID input is ever sent.** Run it through `run_tests.py --e2e`. |
+| `e2e_smoke.py` | one throwaway process: real plugin discovery (`hermes_cli.plugins.discover_plugins`) → the route this Hermes calls for (registered with the hook, or 6 seams active) → a loopback uvicorn display server → core `display.status/start/observe/stop` RPCs → a raw RFB client over `ws://127.0.0.1` using core's single-use ticket (`RFB 003.008`, ServerInit 1600×900) → reused/missing ticket refused (4401) → unload restores core. **No HID input is ever sent.** Run it through `run_tests.py --e2e`. |
 | `fingerprint.py` | prints the signature + `sha256(inspect.getsource())` of the six seams on whatever code is on `sys.path`. Use it after a Hermes update to see which seams drifted. |
-| `make_plugin.py` | regenerates the **generated** parts of `macos-bot-screen/` (`_vendor/` and the ported `tests/tools/test_mbs_*.py`, `tests/hermes_cli/test_mbs_*.py`) from a snapshot directory of the macOS Bot Screen add-on, and rewrites `SHA256SUMS`. Hand-written files (`plugin.yaml`, `__init__.py`, `seams.py`, `drift_check.py`, `README.md`, `tests/mbs*`) are edited directly. |
+| `make_plugin.py` | regenerates the **generated** parts of `macos-bot-screen/` (`_vendor/` and the ported `tests/tools/test_mbs_*.py`, `tests/hermes_cli/test_mbs_*.py`) from a snapshot directory of the macOS Bot Screen add-on, and rewrites `SHA256SUMS`. Hand-written files (`plugin.yaml`, `__init__.py`, `seams.py`, `provider.py`, `drift_check.py`, `README.md`, `tests/mbs*`) are edited directly. |
 
 ## Running the suite
 
 ```bash
-# 100 tests
+# patched route (100 tests); a tree with the screen provider hook runs the official route's tests instead
 python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@364f6582025d
 
 # discovery + loopback RFB handshake (14 checks)
@@ -49,7 +49,7 @@ Any other argument is passed through to pytest, e.g.
    "$AP"/tools/python-*/bin/python3 -I -B macos-bot-screen/drift_check.py "$AP"
    ```
 
-   Exit 0 = the plugin would activate; exit 1 = drift, and the JSON names the first seam/check that moved.
+   `route: official` needs no fingerprints: skip step 2. Exit 0 = the plugin would activate; exit 1 = drift, and the JSON names the first seam/check that moved.
 2. Review the core diff for each drifted seam. Only if the behaviour the wrapper depends on is unchanged,
    update `CORE_REF` and the hashes in `macos-bot-screen/seams.py` (use `tools/fingerprint.py` to get them),
    then re-run the suite and the e2e smoke.

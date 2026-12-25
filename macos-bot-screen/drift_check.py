@@ -4,9 +4,11 @@ usage (bundled interpreter, isolated mode):
   "<agent-payload>/tools/python-*/bin/python3" -I drift_check.py "/Applications/Hermes Agent.app/Contents/Resources/agent-payload"
 
 Imports the bundle's code from its own paths with a throwaway HERMES_HOME (no config, no state, no gateway),
-loads this plugin package exactly as the loader names it, and prints the preflight verdict. Exit 0 = all six
-seams, call sites and dependencies match; 1 = drift (the reason names it); 2 = usage/import error.
-Never patches anything.
+loads this plugin package exactly as the loader names it, and prints which route it would take and the
+preflight verdict. ``official``: the bundle has the screen provider hook. ``patched``: it does not, so all six
+seams, call sites and dependencies must match. Exit 0 = it would activate; 1 = it would not (the reason says
+why); 2 = usage/import error. ``warning`` is set when it would activate but this bundle does not end an
+abandoned takeover. Never patches or registers anything.
 """
 from __future__ import annotations
 
@@ -49,9 +51,19 @@ def main() -> int:
             ref = json.loads((payload / "manifest.json").read_text()).get("ref")
         except (OSError, ValueError):
             pass
-        reason = seams.preflight()
-        print(json.dumps({"bundle_ref": ref, "fingerprinted_ref": seams.CORE_REF, "ok": reason is None,
-                          "reason": reason}, indent=1))
+        from hermes_cli.plugins import PluginContext
+        official, warning = hasattr(PluginContext, "register_screen_provider"), None
+        if official:
+            from hermes_plugins.macos_bot_screen import provider
+            reason = provider.preflight()
+            from bots.desktop import lease
+            if not hasattr(lease, "release_abandoned"):
+                warning = "this bundle does not end an abandoned takeover; every agent on this Mac waits for Hand Back"
+        else:
+            reason = seams.preflight()
+        print(json.dumps({"bundle_ref": ref, "route": "official" if official else "patched",
+                          "fingerprinted_ref": None if official else seams.CORE_REF, "ok": reason is None,
+                          "reason": reason, "warning": warning}, indent=1))
         return 0 if reason is None else 1
 
 
