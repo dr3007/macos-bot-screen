@@ -3,7 +3,7 @@
 All notable changes to macOS Bot Screen (`macos-bot-screen`) are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-25
 
 - **Official route.** Where Hermes has `ctx.register_screen_provider` (proposed in NousResearch/hermes-agent#168134)
   the plugin registers there and patches nothing. Elsewhere it patches the same six seams as 1.0.1, with the same
@@ -42,4 +42,6 @@ First public release.
 - 100 tests against a pristine copy of the fingerprinted Hermes commit, plus a 14-step discovery + loopback
   RFB end-to-end smoke that never sends input.
 
-[1.0.0]: https://github.com/dr3007/macos-bot-screen/releases/tag/v1.0.0
+[2.0.0]: https://github.com/dr3007/macos-bot-screen/releases/tag/v2.0.0
+[1.0.1]: https://github.com/dr3007/macos-bot-screen/commit/ac4c49c
+[1.0.0]: https://github.com/dr3007/macos-bot-screen/commit/c84c138
