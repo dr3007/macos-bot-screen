@@ -36,16 +36,17 @@ It is a small shim, not a fork, and it picks one of two routes when it loads, ne
 ## Requirements
 
 - **macOS** on the machine that should be visible (Apple Silicon or Intel; developed on macOS 26/27 arm64).
-- **Hermes Agent v1.0.7, v1.0.8 or v1.1.0.** The guard was fingerprinted on v1.0.7 and compares code, not version
-  numbers: the functions it checks are unchanged in the two later releases, so the same plugin version loads there.
+- **Hermes Agent v1.0.7, v1.0.8, v1.1.0 or v1.1.1.** The guard was fingerprinted on v1.0.7 and compares code, not version
+  numbers: the functions it checks are unchanged in the three later releases, so the same plugin version loads there.
 
   | Hermes | bundled commit | version guard | test suite |
   |---|---|---|---|
   | v1.0.7 | `364f6582025d` | passes | 100/100 |
   | v1.0.8 | `a6a705983d77` | passes | 100/100 |
   | v1.1.0 | `064c0c9df2d1` | passes | 100/100 |
+  | v1.1.1 | `4f19896848cf` | passes | 100/100 |
 
-  All three take the patched route. No release has the hook yet; the official route is tested against the code
+  All four take the patched route. No release has the hook yet; the official route is tested against the code
   proposed in #168134. A Hermes with the hook needs no fingerprints.
 
   On any other release, run the check in
@@ -98,7 +99,7 @@ Assumes `hermes` is the bundled launcher and `~/.hermes` is your Hermes home (ad
 1. **The log line** (one INFO line on a successful load):
 
    ```bash
-   grep "macos-bot-screen" ~/.hermes/logs/gateway.log | tail -3
+   grep "macos-bot-screen" ~/.hermes/logs/agent.log | tail -3
    ```
 
    ```
@@ -167,7 +168,7 @@ core symbol the bundled modules use. If any single check differs, **nothing** is
 names it.
 
 So if a Hermes update changes any of that, the plugin stops serving the native desktop until it is re-validated, and
-core keeps working normally. If nothing it checks changed, as in v1.0.8 and v1.1.0, it keeps working. To check read-only, with the bundled interpreter and
+core keeps working normally. If nothing it checks changed, as in v1.0.8, v1.1.0 and v1.1.1, it keeps working. To check read-only, with the bundled interpreter and
 a throwaway `HERMES_HOME` — it patches nothing and writes nothing:
 
 ```bash
