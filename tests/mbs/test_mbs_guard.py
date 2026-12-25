@@ -4,7 +4,7 @@ import inspect
 
 import pytest
 
-pytestmark = pytest.mark.platforms("macos")
+pytestmark = [pytest.mark.platforms("macos"), pytest.mark.patched_route]
 
 SEAM_IDS = ["runtime.status", "runtime.start", "runtime.stop", "runtime.rfb_socket_path",
             "thumbnail.thumbnail_data_url", "display._bridge"]

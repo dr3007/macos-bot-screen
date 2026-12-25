@@ -39,7 +39,15 @@ def load_plugin_package():
     return module
 
 
+def has_hook() -> bool:
+    """Whether the Hermes under test has the official screen provider hook."""
+    from hermes_cli.plugins import PluginContext
+    return hasattr(PluginContext, "register_screen_provider")
+
+
 def pytest_configure(config):
+    config.addinivalue_line("markers", "official_route: needs a Hermes with the screen provider hook")
+    config.addinivalue_line("markers", "patched_route: needs a Hermes without that hook")
     load_plugin_package()
     if os.environ.get("MBS_APPLY_GLOBAL") == "1":
         # Regression mode: run CORE's own display/Bot Desktop tests with all six seams applied for the
@@ -48,6 +56,21 @@ def pytest_configure(config):
         reason = seams.preflight()
         assert reason is None, reason
         seams.apply()
+
+
+#: Generated from the add-on, so the marker cannot live in them: they drive the patched WebSocket bridge.
+PATCHED_ROUTE_FILES = {"test_mbs_display_native_rfb.py", "test_mbs_display_native_scope.py"}
+PATCHED_ROUTE_TESTS = {"test_native_thumbnail_respects_human_control"}  # asks core's thumbnail through the patch
+
+
+def pytest_collection_modifyitems(items):
+    hook = has_hook()
+    for item in items:
+        if item.path.name in PATCHED_ROUTE_FILES or item.originalname in PATCHED_ROUTE_TESTS:
+            item.add_marker(pytest.mark.patched_route)
+        if item.get_closest_marker("patched_route" if hook else "official_route"):
+            item.add_marker(pytest.mark.skip(reason="this Hermes has the hook: official route only" if hook
+                                             else "this Hermes has no hook: patched route only"))
 
 
 @pytest.fixture
@@ -59,6 +82,9 @@ def mbs():
 def mbs_seams(mbs):
     """The six seams applied as in production (preflight must pass on this core), undone afterwards."""
     from hermes_plugins.macos_bot_screen import seams
+    if has_hook():  # the vendored code under test runs unpatched there, as it does in production
+        yield seams
+        return
     reason = seams.preflight()
     assert reason is None, reason
     if os.environ.get("MBS_RED") == "1":  # RED run: prove the seam-dependent tests need the plugin

@@ -3,13 +3,14 @@
 Run it through ``tools/run_tests.py --e2e`` (fake HOME, bundled interpreter, pristine core clone).
 Runs in ONE throwaway process with a temp HERMES_HOME (never ~/.hermes):
   A. the real plugin discovery (hermes_cli.plugins.discover_plugins) loads the plugin from
-     $HERMES_HOME/plugins/macos-bot-screen and preflight passes -> 6 seams active;
+     $HERMES_HOME/plugins/macos-bot-screen and it takes the route this Hermes calls for: registered with the
+     screen provider hook, or 6 seams active;
   B. an in-process display server (core hermes_cli.web_routers.display.router under uvicorn) bound to
      127.0.0.1 only; core display.status/start/observe RPCs; a raw RFB client over ws://127.0.0.1 with the
      core single-use ticket: handshake + ServerInit, ticket reuse / missing ticket refused (4401);
   C. (--frame) ONE real framebuffer update of the Mac's display via the bundled cua-driver, view-only
      (no lease, no input of any kind), kept in memory only;
-  D. display.stop, plugin unload -> seams restored.
+  D. display.stop, plugin unload -> provider gone / seams restored.
 No HID input is ever sent. Prints one JSON report.
 """
 from __future__ import annotations
@@ -149,8 +150,17 @@ def main() -> int:
         step("discovery: plugin registered", plugin is not None and plugin.enabled and not plugin.error,
              key=list(hits), source=getattr(getattr(plugin, "manifest", None), "source", None),
              error=getattr(plugin, "error", None), module=getattr(mod, "__name__", None))
-        step("discovery: preflight passed, 6 seams active", len(active) == 6, active=active,
-             preflight=seams.preflight() if seams else "no module")
+        from hermes_cli.plugins import PluginContext
+        official = hasattr(PluginContext, "register_screen_provider")
+        report["route"] = "official" if official else "patched"
+        if official:
+            from bots.desktop import screen_registry
+            names = [p.name for p in screen_registry.list_providers()]
+            step("discovery: registered with the hook, no core function patched",
+                 names == ["macos-bot-screen"] and active == [], providers=names, active=active)
+        else:
+            step("discovery: preflight passed, 6 seams active", len(active) == 6, active=active,
+                 preflight=seams.preflight() if seams else "no module")
         mbs_logs = [l for l in LOG_LINES if "macos-bot-screen" in l or "macos_bot_screen" in l]
         step("discovery: gateway log line emitted", any("macos-bot-screen active" in l for l in mbs_logs),
              lines=mbs_logs)
@@ -225,7 +235,11 @@ def main() -> int:
              and stopped.get("running") is False, reply={k: stopped.get(k) for k in ("stopped", "running")})
         srv.should_exit = True
         manager.unload()
-        step("plugin unload restores every core seam", seams.active() == [], active=seams.active())
+        if official:
+            left = [p.name for p in screen_registry.list_providers()]
+            step("plugin unload removes the provider", left == [] and seams.active() == [], providers=left)
+        else:
+            step("plugin unload restores every core seam", seams.active() == [], active=seams.active())
         after = call("display.status").get("result") or {}
         step("after unload core answers again (Linux-only Bot Desktop)", after.get("supported") is False,
              supported=after.get("supported"))

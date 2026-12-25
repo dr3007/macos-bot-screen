@@ -7,8 +7,12 @@ Hermes Desktop, the web app and the phone — without Hermes shipping a VNC stac
 serves the Mac's **real main desktop** (not a sandbox window) to the official hermes-bots **Screen** pane
 over RFB, so you can simply watch the machine, **Take Over** it as a human, and **Hand Back** to the agent.
 
-It is a small shim, not a fork: it wraps **six** existing Hermes-core functions in memory, behind an exact
-signature + source-hash guard for the Hermes build it was written against. Nothing in core changes on disk.
+It is a small shim, not a fork, and it picks one of two routes when it loads, never both:
+
+- **Official:** if Hermes has the screen provider hook (`ctx.register_screen_provider`, proposed in
+  [#168134](https://github.com/NousResearch/hermes-agent/pull/168134)), it registers there and patches nothing.
+- **Patched:** if not, it wraps **six** existing Hermes-core functions in memory, behind an exact signature +
+  source-hash guard. Nothing in core changes on disk.
 
 - 🖥️ Real desktop, live RFB frames (about 6–7 fps on a 1600×900 desktop)
 - 🖱️ Human pointer/keyboard input **only** while you hold the core control lease (Take Over)
@@ -23,7 +27,7 @@ signature + source-hash guard for the Hermes build it was written against. Nothi
 | Path | What it is |
 |---|---|
 | [`macos-bot-screen/`](macos-bot-screen) | the plugin itself — copy this one folder into `~/.hermes/plugins/` |
-| [`tests/`](tests) | the plugin's test suite (100 tests) + `mbs_pytest_plugin.py`, the harness that loads the plugin like Hermes does |
+| [`tests/`](tests) | the plugin's test suite (patched and official route) + `mbs_pytest_plugin.py`, the harness that loads the plugin like Hermes does |
 | [`tools/`](tools) | `run_tests.py`, `e2e_smoke.py`, `fingerprint.py`, `make_plugin.py` |
 | `SHA256SUMS` | sha256 of every file under `macos-bot-screen/` (`shasum -a 256 -c SHA256SUMS`) |
 
@@ -40,6 +44,9 @@ signature + source-hash guard for the Hermes build it was written against. Nothi
   | v1.0.7 | `364f6582025d` | passes | 100/100 |
   | v1.0.8 | `a6a705983d77` | passes | 100/100 |
   | v1.1.0 | `064c0c9df2d1` | passes | 100/100 |
+
+  All three take the patched route. No release has the hook yet; the official route is tested against the code
+  proposed in #168134. A Hermes with the hook needs no fingerprints.
 
   On any other release, run the check in
   [After a Hermes update](#the-version-guard-and-what-happens-after-a-hermes-update).
@@ -80,6 +87,8 @@ Assumes `hermes` is the bundled launcher and `~/.hermes` is your Hermes home (ad
    ```
 
    Optional: `bot_desktop.native_pointer: real` (default) draws/uses the real system pointer.
+   Optional, official route only: `bot_desktop.native_alt_key: option` if you watch from Windows or Linux. The
+   default treats the left Alt key as Command, which is what Mac and iPhone browsers send for it.
 
 4. **Restart the gateway** — send **`/restart`** in a session, or quit and reopen Hermes Desktop. `plugins
    enable` also nudges the running gateway to reload plugins, but a restart gives a known state.
@@ -96,6 +105,9 @@ Assumes `hermes` is the bundled launcher and `~/.hermes` is your Hermes home (ad
    INFO hermes_plugins.macos_bot_screen: macos-bot-screen active: 6 core screen seams patched
         (fingerprints match Hermes 364f6582025d); desktop mode served via display.* RPC and /api/display/ws
    ```
+
+   On the official route the line ends `active: serving through Hermes' screen provider hook; no core function
+   patched`.
 
    `... NOT active: <reason>` is a WARNING, and means **core is untouched** — the reason names the gate or
    the drifted seam. That is the fail-closed path working as designed.
@@ -115,6 +127,18 @@ Assumes `hermes` is the bundled launcher and `~/.hermes` is your Hermes home (ad
 
 ## What it actually does
 
+### Official route
+
+Core keeps the ticket, the sign-in, the input filter and the control record. The plugin supplies state,
+start/stop, the preview and an RFB byte stream. Its screen is `"host"`, the machine Hermes runs on, so one Take
+Over pauses **every** agent that drives this Mac, not only the profile whose pane is open. If registration
+fails the plugin stays off; it never falls back to patching.
+
+If the Hermes build does not end an abandoned takeover, the plugin logs a WARNING: should a phone drop while in
+control, every agent on the Mac waits until someone presses **Hand Back**.
+
+### Patched route
+
 Six Hermes-core module functions are looked up **at call time**, so replacing the module attribute for the
 duration of the process is enough — nothing is injected into core packages, no `sys.modules` aliasing, no
 files rewritten:
@@ -133,6 +157,9 @@ multiplexed into the same gateway keeps byte-identical core behaviour.
 
 ## The version guard (and what happens after a Hermes update)
 
+This is about the patched route. With the hook there are no fingerprints, only a check that the core symbols the
+bundled modules use still exist.
+
 Every seam is fingerprinted: exact parameter names, `sha256(inspect.getsource(fn))` at Hermes `364f658`, the
 core **call sites** that must keep resolving the seam late (a caller that switched to an import-time
 `from … import status` would silently bypass the patch), the check order in `/api/display/ws`, and every
@@ -147,10 +174,11 @@ a throwaway `HERMES_HOME` — it patches nothing and writes nothing:
 AP="/Applications/Hermes Agent.app/Contents/Resources/agent-payload"
 "$AP"/tools/python-*/bin/python3 -I -B \
   ~/.hermes/plugins/macos-bot-screen/drift_check.py "$AP"
-# {"bundle_ref": "...", "fingerprinted_ref": "364f6582...", "ok": true, "reason": null}  + exit 0
+# {"bundle_ref": "...", "route": "patched", "fingerprinted_ref": "364f6582...", "ok": true, "reason": null,
+#  "warning": null}  + exit 0
 ```
 
-Exit 1 means drift and the JSON names the seam. The plugin also steps aside automatically if a future core
+`route` says which route that bundle would take. Exit 1 means it would not activate and the JSON says why. The plugin also steps aside automatically if a future core
 ships `bots.desktop.native` itself (see [Upstream](#upstream-a-real-extension-point)).
 
 ## Security model
@@ -181,7 +209,7 @@ authenticate to your Hermes display surface. Enable it on a machine and Hermes i
   background apps / desktop-coordinate routing) are **not** included; watch + Take Over + Hand Back are.
 - No transport-negotiation fields on the wire (`transport`, `supported_transports`) — the plugin routes the
   ticket at `_bridge` instead.
-- Loads only on Hermes releases whose checked functions match the fingerprints (see above).
+- On the patched route, loads only on Hermes releases whose checked functions match the fingerprints (see above).
 - **Unofficial.** Not affiliated with or supported by Nous Research. It reaches into core internals on
   purpose, so treat it as a personal/experimental tool, not a supported Hermes feature.
 
@@ -204,8 +232,8 @@ delete a leftover `~/.hermes/bot-desktop/native-running` by hand. `register()` c
 This plugin exists because Hermes today has no public plugin extension point for display transport: core's
 display surface assumes its own sandboxed/Linux screen. The proposed fix is
 [NousResearch/hermes-agent#168134](https://github.com/NousResearch/hermes-agent/pull/168134), which lets plugins
-provide a screen without patching core. It is open and not yet merged. Once it is, this plugin will move to it. Until
-then, this repository is the supported-by-nobody way to get it.
+provide a screen without patching core. It is open and not yet merged. This plugin already uses it wherever it is
+present; the patched route will be removed once released versions have it.
 
 ## Development
 
@@ -214,7 +242,7 @@ app's bundled interpreter, a fake `HOME` and a throwaway `HERMES_HOME` (your rea
 Hermes core source is never copied into this repository — its path comes from a flag/env var):
 
 ```bash
-# 100 tests
+# patched route (100 tests); a tree with the hook runs the official route's tests instead
 python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@364f6582025d
 
 # discovery + loopback RFB handshake, no HID input (14 checks)

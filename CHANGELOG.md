@@ -3,6 +3,18 @@
 All notable changes to macOS Bot Screen (`macos-bot-screen`) are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - Unreleased
+
+- **Official route.** Where Hermes has `ctx.register_screen_provider` (proposed in NousResearch/hermes-agent#168134)
+  the plugin registers there and patches nothing. Elsewhere it patches the same six seams as 1.0.1, with the same
+  fingerprints. Never both, and a failed registration never falls back to patching.
+- On the official route the screen is `"host"`: one Take Over pauses every agent that drives this Mac.
+- On the official route input counts only for the person it came from, including a key that was still queued when
+  someone else took over.
+- New setting `bot_desktop.native_alt_key: option` (official route) for watching from Windows or Linux.
+- A WARNING when the Hermes build does not end an abandoned takeover.
+- `drift_check.py` also prints `route` and `warning`.
+
 ## [1.0.1] - 2026-12-20
 
 Re-fingerprinted for Hermes Agent v1.0.7 (`364f6582025d4c9c85690e1030924699f175b02d`).
