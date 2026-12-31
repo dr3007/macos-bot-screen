@@ -36,8 +36,8 @@ It is a small shim, not a fork, and it picks one of two routes when it loads, ne
 ## Requirements
 
 - **macOS** on the machine that should be visible (Apple Silicon or Intel; developed on macOS 26/27 arm64).
-- **Hermes Agent v1.0.7, v1.0.8, v1.1.0 or v1.1.1.** The guard was fingerprinted on v1.0.7 and compares code, not version
-  numbers: the functions it checks are unchanged in the three later releases, so the same plugin version loads there.
+- **Hermes Agent v1.0.7, v1.0.8, v1.1.0, v1.1.1 or v1.1.2.** The guard was fingerprinted on v1.0.7 and compares code, not
+  version numbers: the functions it checks are unchanged in the four later releases, so the same plugin version loads there.
 
   | Hermes | bundled commit | version guard | test suite |
   |---|---|---|---|
@@ -45,8 +45,9 @@ It is a small shim, not a fork, and it picks one of two routes when it loads, ne
   | v1.0.8 | `a6a705983d77` | passes | 100/100 |
   | v1.1.0 | `064c0c9df2d1` | passes | 100/100 |
   | v1.1.1 | `4f19896848cf` | passes | 100/100 |
+  | v1.1.2 | `d8778557d325` | passes | 100/100 |
 
-  All four take the patched route. No release has the hook yet; the official route is tested against the code
+  All five take the patched route. No release has the hook yet; the official route is tested against the code
   proposed in #168134. A Hermes with the hook needs no fingerprints.
 
   On any other release, run the check in
@@ -236,10 +237,16 @@ display surface assumes its own sandboxed/Linux screen. The proposed fix is
 provide a screen without patching core. It is open and not yet merged. This plugin already uses it wherever it is
 present; the patched route will be removed once released versions have it.
 
+The plugin keeps the classic `register(ctx)` entry point rather than Hermes's plugin toolkit (`hermes_sdk`):
+no released toolkit can declare a screen yet, and the patched route is not something the toolkit can express.
+It is not listed in the Hermes plugin catalog, so the catalog's toolkit rule (from 31 January 2027) does not
+apply to installs from this repository. It will move to the toolkit once a Hermes release lets the toolkit
+declare a screen.
+
 ## Development
 
 Tests are run against a **pristine** copy of Hermes (the fingerprinted commit or a release listed above), with the Hermes Desktop
-app's bundled interpreter, a fake `HOME` and a throwaway `HERMES_HOME` (your real `~/.hermes` is untouched;
+app's bundled interpreter, a fake `HOME` (the real one for `--e2e --frame`) and a throwaway `HERMES_HOME` (your real `~/.hermes` is untouched;
 Hermes core source is never copied into this repository — its path comes from a flag/env var):
 
 ```bash

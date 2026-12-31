@@ -78,7 +78,10 @@ def main() -> int:
     for d in ("home", "tmp", "hermes-home"):
         (work / d).mkdir(exist_ok=True)
     pypath = [str(run), site] + ([str(args.pytest_path.resolve())] if args.pytest_path else []) + [str(tests)]
-    env = {"PATH": "/usr/bin:/bin", "HOME": str(work / "home"), "HERMES_HOME": str(work / "hermes-home"),
+    # --frame keeps the real HOME: the bundled cua-driver daemon runs in the user's login session, and a
+    # client with a fake HOME cannot reach it, so the frame never arrives. HERMES_HOME stays throwaway.
+    home = os.path.expanduser("~") if args.e2e and args.frame else str(work / "home")
+    env = {"PATH": "/usr/bin:/bin", "HOME": home, "HERMES_HOME": str(work / "hermes-home"),
            "PYTHONPATH": os.pathsep.join(pypath), "MBS_PLUGIN_DIR": str(plugin), "MBS_AGENT_PAYLOAD": str(payload),
            "MBS_ISOLATED": "1", "PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": str(work / "tmp")}
     for key in ("MBS_RED", "MBS_APPLY_GLOBAL"):

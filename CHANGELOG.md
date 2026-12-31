@@ -3,6 +3,12 @@
 All notable changes to macOS Bot Screen (`macos-bot-screen`) are documented here.
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Tested on Hermes v1.1.2 (`d8778557d325`): version guard passes, 100/100 tests, e2e smoke 15/15 with a real frame.
+- `tools/run_tests.py --e2e --frame` keeps the real `HOME`, so the frame check can reach the screen-capture
+  helper; before, it failed with a fake `HOME`. The plugin itself is unchanged.
+
 ## [2.0.0] - 2026-12-25
 
 - **Official route.** Where Hermes has `ctx.register_screen_provider` (proposed in NousResearch/hermes-agent#168134)
