@@ -5,7 +5,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### 2.1.0
+## [2.1.0] - 2027-01-02
 
 - **Hermes v1.1.3** (`2973acab88a1580343b65a9811748f0c3e14840f`). Two seams moved: `bots.desktop.runtime.start` and
   `stop`. Upstream's start now returns a takeover to the agent when the screen it was made on is gone, and its stop
@@ -16,9 +16,6 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `drift_check.py` prints the matched commit as `fingerprinted_ref`, or null when nothing matches.
 - New tests: takeover kept across start, a vanished screen and a reconnect; Stop refused, then forced; core's start and
   stop never reached in desktop mode; other profiles reach core with their own arguments; mixed fingerprints refused.
-
-### Earlier
-
 - Tested on Hermes v1.1.2 (`d8778557d325`): version guard passes, 100/100 tests, e2e smoke 15/15 with a real frame.
 - `tools/run_tests.py --e2e --frame` keeps the real `HOME`, so the frame check can reach the screen-capture
   helper; before, it failed with a fake `HOME`. The plugin itself is unchanged.
@@ -62,6 +59,7 @@ First public release.
 - 100 tests against a pristine copy of the fingerprinted Hermes commit, plus a 14-step discovery + loopback
   RFB end-to-end smoke that never sends input.
 
+[2.1.0]: https://github.com/dr3007/macos-bot-screen/releases/tag/v2.1.0
 [2.0.0]: https://github.com/dr3007/macos-bot-screen/releases/tag/v2.0.0
 [1.0.1]: https://github.com/dr3007/macos-bot-screen/commit/ac4c49c
 [1.0.0]: https://github.com/dr3007/macos-bot-screen/commit/c84c138
