@@ -14,9 +14,10 @@ Every wrapper defers to the untouched original unless the CURRENT profile (read 
 the exact arguments it received, so a non-opted-in profile (e.g. another profile multiplexed in the same
 gateway) sees byte-identical core behaviour.
 
-Preflight is all-or-nothing: the exact signature and sha256 of each seam's source, the late-binding call
-sites in core, and every core symbol the vendored code relies on must match Hermes 364f6582025d. One
-mismatch => :func:`preflight` returns a reason naming it and :func:`apply` is never called.
+Preflight is all-or-nothing: each seam's exact signature, the sha256 of all six sources against ONE reviewed
+core in :data:`CORES` (never a mix of two), the late-binding call sites in core, and every core symbol the
+vendored code relies on must match. One mismatch => :func:`preflight` returns a reason naming it and
+:func:`apply` is never called.
 """
 from __future__ import annotations
 
@@ -33,7 +34,6 @@ from typing import Any, Callable, NamedTuple, Optional
 
 log = logging.getLogger(__name__)
 
-CORE_REF = "364f6582025d4c9c85690e1030924699f175b02d"
 _MARK = "_mbs_wrapped"
 
 
@@ -41,7 +41,6 @@ class Seam(NamedTuple):
     module: str
     attr: str
     params: tuple[str, ...]
-    sha256: str  # sha256 of inspect.getsource(<function>) on CORE_REF
 
     @property
     def name(self) -> str:
@@ -49,18 +48,40 @@ class Seam(NamedTuple):
 
 
 SEAMS: tuple[Seam, ...] = (
-    Seam("bots.desktop.runtime", "status", ("profile",),
-         "13e37c55a7b41b78b7cb31c15a45fadb0b52abb52b006d4af738b9a44c89b05e"),
-    Seam("bots.desktop.runtime", "start", ("wait_seconds",),
-         "1462c06a7b61ce6901ecbd04fe49add7d3d3e51cdeffdc2189b4b406aedaada4"),
-    Seam("bots.desktop.runtime", "stop", ("still_due",),
-         "f2c0a1e8e97e484a86e1b4e196b6180f0a0478904c277dae6b5c63ea0e7648d9"),
-    Seam("bots.desktop.runtime", "rfb_socket_path", (),
-         "a05f64a119759ed0d8b12bb3ca82b8e325d0e4ddec520e73321ac1698895dd10"),
-    Seam("bots.desktop.thumbnail", "thumbnail_data_url", ("max_size", "quality"),
-         "3b1e7f238ae63dd998995efd502be9c5f3863baf03afb5ebb674d789e0433358"),
-    Seam("hermes_cli.web_routers.display", "_bridge", ("ws", "info"),
-         "89ea7665b029c4f0fd9449e7c49309d65e5a95acb6900ef3b1edaef366d83ff2"),
+    Seam("bots.desktop.runtime", "status", ("profile",)),
+    Seam("bots.desktop.runtime", "start", ("wait_seconds",)),
+    Seam("bots.desktop.runtime", "stop", ("still_due",)),
+    Seam("bots.desktop.runtime", "rfb_socket_path", ()),
+    Seam("bots.desktop.thumbnail", "thumbnail_data_url", ("max_size", "quality")),
+    Seam("hermes_cli.web_routers.display", "_bridge", ("ws", "info")),
+)
+
+
+class Core(NamedTuple):
+    ref: str                  # the Hermes commit these were taken from
+    releases: str             # the releases that carry exactly these six sources
+    sha256: tuple[str, ...]   # sha256 of inspect.getsource(<function>), in SEAMS order
+
+
+# Cores whose seam sources were read and tested against the wrappers below.
+CORES: tuple[Core, ...] = (
+    Core("364f6582025d4c9c85690e1030924699f175b02d", "v1.0.7 to v1.1.2", (
+        "13e37c55a7b41b78b7cb31c15a45fadb0b52abb52b006d4af738b9a44c89b05e",
+        "1462c06a7b61ce6901ecbd04fe49add7d3d3e51cdeffdc2189b4b406aedaada4",
+        "f2c0a1e8e97e484a86e1b4e196b6180f0a0478904c277dae6b5c63ea0e7648d9",
+        "a05f64a119759ed0d8b12bb3ca82b8e325d0e4ddec520e73321ac1698895dd10",
+        "3b1e7f238ae63dd998995efd502be9c5f3863baf03afb5ebb674d789e0433358",
+        "89ea7665b029c4f0fd9449e7c49309d65e5a95acb6900ef3b1edaef366d83ff2")),
+    # start() also hands a takeover made on a screen that is gone back to the agent, and stop() keeps a sandbox
+    # screen that did not answer. Both only for core's own Linux and sandbox screens: the native branch returns
+    # before either, so a takeover of the Mac still ends only when the person (or a forced stop) ends it.
+    Core("2973acab88a1580343b65a9811748f0c3e14840f", "v1.1.3", (
+        "13e37c55a7b41b78b7cb31c15a45fadb0b52abb52b006d4af738b9a44c89b05e",
+        "5805132778aa56f5e538dc93f260856f90f881af106345d73fcb61e898c7cead",
+        "b7f394eb0d297eb24c6e005178d1706dfd2e2c0ba2f106088f8906081b79f9d6",
+        "a05f64a119759ed0d8b12bb3ca82b8e325d0e4ddec520e73321ac1698895dd10",
+        "3b1e7f238ae63dd998995efd502be9c5f3863baf03afb5ebb674d789e0433358",
+        "89ea7665b029c4f0fd9449e7c49309d65e5a95acb6900ef3b1edaef366d83ff2")),
 )
 
 # Behaviour fingerprint of the core CALLERS: each must still look the seam up at call time (a caller that
@@ -171,9 +192,18 @@ def environment_reason() -> Optional[str]:
     return None
 
 
+def matched_core() -> Optional[Core]:
+    """The reviewed core whose six seam sources are ALL the ones in this process, or None."""
+    try:
+        found = tuple(fingerprint(_resolve(seam.module, seam.attr)[2]) for seam in SEAMS)
+    except (ImportError, AttributeError, OSError, TypeError):
+        return None
+    return next((core for core in CORES if core.sha256 == found), None)
+
+
 def seam_reason() -> Optional[str]:
-    """None when every seam, call site and dependency matches CORE_REF; else the FIRST drift found."""
-    for seam in SEAMS:
+    """None when every seam, call site and dependency matches one reviewed core; else the FIRST drift found."""
+    for index, seam in enumerate(SEAMS):
         try:
             _, _, fn = _resolve(seam.module, seam.attr)
         except (ImportError, AttributeError) as exc:
@@ -190,8 +220,12 @@ def seam_reason() -> Optional[str]:
             digest = fingerprint(fn)
         except (OSError, TypeError) as exc:
             return f"seam {seam.name} source unavailable ({exc})"
-        if digest != seam.sha256:
-            return f"seam {seam.name} source drifted from {CORE_REF[:12]} (sha256 {digest[:12]} != {seam.sha256[:12]})"
+        known = list(dict.fromkeys(core.sha256[index] for core in CORES))
+        if digest not in known:
+            return (f"seam {seam.name} source drifted from every reviewed Hermes ({', '.join(c.releases for c in CORES)}): "
+                    f"sha256 {digest[:12]} not in {', '.join(k[:12] for k in known)}")
+    if matched_core() is None:
+        return "the six seams do not all come from one reviewed Hermes; each matches, but not the same one"
     for module, needles in CALL_SITES:
         try:
             text = _source_text(module)

@@ -36,18 +36,20 @@ It is a small shim, not a fork, and it picks one of two routes when it loads, ne
 ## Requirements
 
 - **macOS** on the machine that should be visible (Apple Silicon or Intel; developed on macOS 26/27 arm64).
-- **Hermes Agent v1.0.7, v1.0.8, v1.1.0, v1.1.1 or v1.1.2.** The guard was fingerprinted on v1.0.7 and compares code, not
-  version numbers: the functions it checks are unchanged in the four later releases, so the same plugin version loads there.
+- **Hermes Agent v1.0.7, v1.0.8, v1.1.0, v1.1.1, v1.1.2 or v1.1.3.** The guard compares code, not version numbers. It
+  knows two reviewed sets of fingerprints: one shared by v1.0.7 to v1.1.2, and one for v1.1.3, which changed
+  `start` and `stop`. v1.1.3 needs plugin 2.1.0 or later.
 
   | Hermes | bundled commit | version guard | test suite |
   |---|---|---|---|
-  | v1.0.7 | `364f6582025d` | passes | 100/100 |
+  | v1.0.7 | `364f6582025d` | passes | 110/110 |
   | v1.0.8 | `a6a705983d77` | passes | 100/100 |
   | v1.1.0 | `064c0c9df2d1` | passes | 100/100 |
   | v1.1.1 | `4f19896848cf` | passes | 100/100 |
-  | v1.1.2 | `d8778557d325` | passes | 100/100 |
+  | v1.1.2 | `d8778557d325` | passes | 110/110 |
+  | v1.1.3 | `2973acab88a1` | passes | 111/111 |
 
-  All five take the patched route. No release has the hook yet; the official route is tested against the code
+  The 100/100 rows were run with 2.0.0; the others with 2.1.0. All six take the patched route. No release has the hook yet; the official route is tested against the code
   proposed in #168134. A Hermes with the hook needs no fingerprints.
 
   On any other release, run the check in
@@ -105,7 +107,7 @@ Assumes `hermes` is the bundled launcher and `~/.hermes` is your Hermes home (ad
 
    ```
    INFO hermes_plugins.macos_bot_screen: macos-bot-screen active: 6 core screen seams patched
-        (fingerprints match Hermes 364f6582025d); desktop mode served via display.* RPC and /api/display/ws
+        (fingerprints match Hermes 364f6582025d, v1.0.7 to v1.1.2); desktop mode served via display.* RPC and /api/display/ws
    ```
 
    On the official route the line ends `active: serving through Hermes' screen provider hook; no core function
@@ -162,14 +164,15 @@ multiplexed into the same gateway keeps byte-identical core behaviour.
 This is about the patched route. With the hook there are no fingerprints, only a check that the core symbols the
 bundled modules use still exist.
 
-Every seam is fingerprinted: exact parameter names, `sha256(inspect.getsource(fn))` at Hermes `364f658`, the
+Every seam is fingerprinted: exact parameter names, `sha256(inspect.getsource(fn))` against one reviewed Hermes
+(`CORES` in `seams.py`; all six must come from the same one), the
 core **call sites** that must keep resolving the seam late (a caller that switched to an import-time
 `from … import status` would silently bypass the patch), the check order in `/api/display/ws`, and every
 core symbol the bundled modules use. If any single check differs, **nothing** is patched and one WARNING
 names it.
 
 So if a Hermes update changes any of that, the plugin stops serving the native desktop until it is re-validated, and
-core keeps working normally. If nothing it checks changed, as in v1.0.8, v1.1.0 and v1.1.1, it keeps working. To check read-only, with the bundled interpreter and
+core keeps working normally. If nothing it checks changed, as from v1.0.7 to v1.1.2, it keeps working. To check read-only, with the bundled interpreter and
 a throwaway `HERMES_HOME` — it patches nothing and writes nothing:
 
 ```bash
@@ -250,7 +253,7 @@ app's bundled interpreter, a fake `HOME` (the real one for `--e2e --frame`) and 
 Hermes core source is never copied into this repository — its path comes from a flag/env var):
 
 ```bash
-# patched route (100 tests); a tree with the hook runs the official route's tests instead
+# patched route (110 tests, 111 on v1.1.3); a tree with the hook runs the official route's tests instead
 python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@364f6582025d
 
 # discovery + loopback RFB handshake, no HID input (14 checks)

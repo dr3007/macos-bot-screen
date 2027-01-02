@@ -6,7 +6,8 @@ usage (bundled interpreter, isolated mode):
 Imports the bundle's code from its own paths with a throwaway HERMES_HOME (no config, no state, no gateway),
 loads this plugin package exactly as the loader names it, and prints which route it would take and the
 preflight verdict. ``official``: the bundle has the screen provider hook. ``patched``: it does not, so all six
-seams, call sites and dependencies must match. Exit 0 = it would activate; 1 = it would not (the reason says
+seams, call sites and dependencies must match; ``fingerprinted_ref`` is the reviewed Hermes commit they
+match, or null. Exit 0 = it would activate; 1 = it would not (the reason says
 why); 2 = usage/import error. ``warning`` is set when it would activate but this bundle does not end an
 abandoned takeover. Never patches or registers anything.
 """
@@ -52,7 +53,7 @@ def main() -> int:
         except (OSError, ValueError):
             pass
         from hermes_cli.plugins import PluginContext
-        official, warning = hasattr(PluginContext, "register_screen_provider"), None
+        official, warning, core = hasattr(PluginContext, "register_screen_provider"), None, None
         if official:
             from hermes_plugins.macos_bot_screen import provider
             reason = provider.preflight()
@@ -60,9 +61,9 @@ def main() -> int:
             if not hasattr(lease, "release_abandoned"):
                 warning = "this bundle does not end an abandoned takeover; every agent on this Mac waits for Hand Back"
         else:
-            reason = seams.preflight()
+            reason, core = seams.preflight(), seams.matched_core()
         print(json.dumps({"bundle_ref": ref, "route": "official" if official else "patched",
-                          "fingerprinted_ref": None if official else seams.CORE_REF, "ok": reason is None,
+                          "fingerprinted_ref": core.ref if core else None, "ok": reason is None,
                           "reason": reason, "warning": warning}, indent=1))
         return 0 if reason is None else 1
 

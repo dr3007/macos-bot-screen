@@ -5,6 +5,20 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### 2.1.0
+
+- **Hermes v1.1.3** (`2973acab88a1580343b65a9811748f0c3e14840f`). Two seams moved: `bots.desktop.runtime.start` and
+  `stop`. Upstream's start now returns a takeover to the agent when the screen it was made on is gone, and its stop
+  keeps a sandbox screen that did not answer. Both act only on core's own Linux and sandbox screens. The Mac's desktop
+  returns before either, so a takeover of the Mac still ends only when the person ends it or someone forces Stop.
+- The guard holds one set of fingerprints per reviewed Hermes, and all six seams must match the same set. v1.0.7 to
+  v1.1.2 keep the fingerprints they had.
+- `drift_check.py` prints the matched commit as `fingerprinted_ref`, or null when nothing matches.
+- New tests: takeover kept across start, a vanished screen and a reconnect; Stop refused, then forced; core's start and
+  stop never reached in desktop mode; other profiles reach core with their own arguments; mixed fingerprints refused.
+
+### Earlier
+
 - Tested on Hermes v1.1.2 (`d8778557d325`): version guard passes, 100/100 tests, e2e smoke 15/15 with a real frame.
 - `tools/run_tests.py --e2e --frame` keeps the real `HOME`, so the frame check can reach the screen-capture
   helper; before, it failed with a fake `HOME`. The plugin itself is unchanged.

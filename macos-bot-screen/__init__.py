@@ -13,7 +13,7 @@ Gates for both routes are 1-4, and the core symbols the vendored code uses. The 
    ``bot_desktop.native_mode: desktop``;
 3. macOS, in-process plugin isolation (not inside a plugin-host child);
 4. core does not already ship ``bots.desktop.native`` (upstream merge / patched checkout);
-5. every seam matches its signature + source fingerprint from Hermes 364f6582025d, every core call
+5. every seam matches its signature + source fingerprint from one reviewed Hermes (``seams.CORES``), every core call
    site still resolves it late, and every core symbol the vendored code uses still exists.
 
 Any failure logs ONE warning naming the reason and leaves core behaviour untouched. ``on_unload``
@@ -69,11 +69,12 @@ def register(ctx) -> None:
             log.warning("%s NOT active: %s; no core seams patched, core Bot Desktop behaviour unchanged",
                         PLUGIN_ID, reason)
             return
+        core = seams.matched_core()
         undo = seams.apply()
         ctx.on_unload(undo)
         log.info("%s active: %d core screen seams patched (fingerprints match Hermes %s); "
                  "desktop mode served via display.* RPC and /api/display/ws",
-                 PLUGIN_ID, len(seams.SEAMS), seams.CORE_REF[:12])
+                 PLUGIN_ID, len(seams.SEAMS), f"{core.ref[:12]}, {core.releases}" if core else "unknown")
     except Exception as exc:  # fail-safe: the gateway must keep running whatever happens here
         if undo is not None:
             try:

@@ -13,7 +13,7 @@ It takes one of two routes when it loads, never both:
 - **Official:** Hermes has `ctx.register_screen_provider`. `provider.py` registers there and nothing is patched.
   One Take Over pauses every agent that drives this Mac.
 - **Patched:** Hermes has no such hook. `seams.py` wraps six core functions, fingerprinted against Hermes
-  **364f6582025d** (Hermes Agent v1.0.7). The rest of this file describes this route unless it says otherwise.
+  **364f6582025d** (v1.0.7 to v1.1.2) and **2973acab88a1** (v1.1.3). The rest of this file describes this route unless it says otherwise.
 
 ## When it does anything
 
@@ -25,8 +25,8 @@ Everything below must hold, or the plugin does nothing. The official route needs
 3. It runs on macOS, with in-process plugins (not `plugins.isolation: host`, and not inside a plugin-host child).
 4. Core does not already ship `bots.desktop.native`. If an upstream merge or a patched checkout provides it,
    the plugin steps aside.
-5. **Preflight passes.** Every check below must match 364f658:
-   - each of the 6 seams: exact signature and sha256 of its source;
+5. **Preflight passes.** Every check below must pass:
+   - each of the 6 seams: exact signature, and the sha256 of all six sources from one reviewed Hermes;
    - the core call sites that resolve those seams late;
    - the order of checks in `/api/display/ws`: Host/Origin → ticket → sign-out → `_bridge`;
    - every core symbol the vendored code uses.

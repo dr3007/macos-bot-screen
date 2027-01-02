@@ -13,7 +13,7 @@ the signed Hermes app bundle.
 ## Running the suite
 
 ```bash
-# patched route (100 tests); a tree with the screen provider hook runs the official route's tests instead
+# patched route (110 tests, 111 on v1.1.3); a tree with the screen provider hook runs the official route's tests instead
 python3 -I tools/run_tests.py --hermes-src /path/to/hermes-agent@364f6582025d
 
 # discovery + loopback RFB handshake (14 checks)
@@ -29,7 +29,7 @@ throwaway `HERMES_HOME` and temporary work directory. Without `--frame`, `HOME` 
 
 Flags (env equivalents in parentheses):
 
-- `--hermes-src` (`MBS_HERMES_SRC`, required) — a Hermes **source** tree at `364f6582025d` that includes
+- `--hermes-src` (`MBS_HERMES_SRC`, required) — a Hermes **source** tree of a reviewed release that includes
   `tests/`. Needed because the tests rely on core's own `tests/conftest.py` isolation. Never modified: it is
   APFS-cloned into a temp work dir. Hermes core source is deliberately **not** vendored in this repository.
 - `--payload` (`MBS_AGENT_PAYLOAD`) — the app's `agent-payload` dir, read from `manifest.json` for the
@@ -55,6 +55,6 @@ Any other argument is passed through to pytest, e.g.
 
    `route: official` needs no fingerprints: skip step 2. Exit 0 = the plugin would activate; exit 1 = drift, and the JSON names the first seam/check that moved.
 2. Review the core diff for each drifted seam. Only if the behaviour the wrapper depends on is unchanged,
-   update `CORE_REF` and the hashes in `macos-bot-screen/seams.py` (use `tools/fingerprint.py` to get them),
+   add a `Core` entry with the new hashes to `CORES` in `macos-bot-screen/seams.py` (use `tools/fingerprint.py`),
    then re-run the suite and the e2e smoke.
 3. Refresh `SHA256SUMS`: `python3 -I tools/make_plugin.py --sums-only`.

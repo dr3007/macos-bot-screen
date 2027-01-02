@@ -1,9 +1,9 @@
 """Print signature + sha256(inspect.getsource) of the 6 screen seams on the code base on sys.path.
 
-Use it to re-validate seams.SEAMS after a Hermes update, e.g. with the bundled interpreter:
+Use it to re-validate seams.CORES after a Hermes update, e.g. with the bundled interpreter:
   cd "<agent-payload>/hermes-agent" && "<agent-payload>/tools/python-*/bin/python3" -I -B -c \
     "import sys; sys.path[:0] = ['.', '../venv/lib/python3.14/site-packages']; exec(open('<repo>/tools/fingerprint.py').read())"
-Then review the core diff of every drifted seam BEFORE updating CORE_REF and the hashes.
+Then review the core diff of every drifted seam BEFORE adding its hashes to seams.CORES.
 """
 import hashlib
 import importlib

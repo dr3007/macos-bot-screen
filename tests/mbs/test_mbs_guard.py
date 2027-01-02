@@ -1,4 +1,4 @@
-"""Preflight guards (all-or-nothing drift refusal) and the unpatch path, on pristine Hermes 364f658."""
+"""Preflight guards (all-or-nothing drift refusal) and the unpatch path, on a pristine reviewed Hermes."""
 import importlib
 import inspect
 
@@ -26,7 +26,7 @@ def _assert_untouched(seams, originals):
         assert getattr(importlib.import_module(s.module), s.attr) is originals[s.name], s.name
 
 
-def test_preflight_passes_on_pristine_364f658(seams):
+def test_preflight_passes_on_a_pristine_reviewed_core(seams):
     assert seams.environment_reason() is None
     assert seams.seam_reason() is None
     assert seams.preflight() is None
@@ -34,9 +34,11 @@ def test_preflight_passes_on_pristine_364f658(seams):
 
 
 def test_fingerprints_are_the_shipped_ones(seams):
-    for s in seams.SEAMS:
+    core = seams.matched_core()
+    assert core in seams.CORES and all(len(c.sha256) == len(seams.SEAMS) for c in seams.CORES)
+    for s, sha256 in zip(seams.SEAMS, core.sha256, strict=True):
         fn = getattr(importlib.import_module(s.module), s.attr)
-        assert seams.fingerprint(fn) == s.sha256, s.name
+        assert seams.fingerprint(fn) == sha256, s.name
         assert tuple(inspect.signature(fn).parameters) == s.params, s.name
 
 
@@ -85,6 +87,25 @@ def test_any_single_seam_drift_refuses_everything(seams, mbs, fake_ctx, opt_in, 
     for s in seams.SEAMS:  # NOTHING applied, not even the seams listed before the drifted one
         assert getattr(importlib.import_module(s.module), s.attr, None) is originals[s.name], s.name
     assert seams.active() == []
+
+
+@pytest.mark.parametrize("attr", ["start", "stop"])
+def test_seams_from_two_reviewed_cores_refuse(seams, monkeypatch, attr):
+    """Each source is a reviewed one, but start() and stop() come from different releases."""
+    index = [s.attr for s in seams.SEAMS].index(attr)
+    here = seams.matched_core()
+    other = next(c for c in seams.CORES if c is not here)
+    real, target = seams.fingerprint, seams._resolve(*seams.SEAMS[index][:2])[2]
+    monkeypatch.setattr(seams, "fingerprint", lambda fn: other.sha256[index] if fn is target else real(fn))
+    assert seams.matched_core() is None
+    assert "do not all come from one reviewed Hermes" in seams.preflight()
+
+
+def test_a_core_nobody_reviewed_refuses(seams, monkeypatch):
+    """Negative control: with this Hermes' own fingerprints gone, the plugin must stay off (2.0.0 on v1.1.3)."""
+    here = seams.matched_core()
+    monkeypatch.setattr(seams, "CORES", tuple(c for c in seams.CORES if c is not here))
+    assert "bots.desktop.runtime.start source drifted" in seams.preflight()
 
 
 def test_call_site_drift_refuses(seams, monkeypatch):
